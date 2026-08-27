@@ -60,6 +60,9 @@ type SendSideBWE struct {
 	closeLock sync.RWMutex
 
 	loggerFactory logging.LoggerFactory
+
+	lossIncreaseFactor      float64
+	lossAverageTimeConstant time.Duration
 }
 
 // Option configures a bandwidth estimator.
@@ -87,6 +90,27 @@ func SendSideBWEMaxBitrate(rate int) Option {
 func SendSideBWEMinBitrate(rate int) Option {
 	return func(e *SendSideBWE) error {
 		e.minBitrate = rate
+
+		return nil
+	}
+}
+
+// SendSideBWELossIncreaseFactor sets the factor by which the loss-based
+// controller raises its estimate on each increase. Defaults to 1.05.
+func SendSideBWELossIncreaseFactor(factor float64) Option {
+	return func(e *SendSideBWE) error {
+		e.lossIncreaseFactor = factor
+
+		return nil
+	}
+}
+
+// SendSideBWELossAverageTimeConstant sets the time constant of the loss-average
+// filter in the loss-based controller. Defaults to 200ms, which leaves the
+// average equal to the newest sample when feedback arrives less often than that.
+func SendSideBWELossAverageTimeConstant(d time.Duration) Option {
+	return func(e *SendSideBWE) error {
+		e.lossAverageTimeConstant = d
 
 		return nil
 	}
@@ -136,7 +160,9 @@ func NewSendSideBWE(opts ...Option) (*SendSideBWE, error) {
 	if send.pacer == nil {
 		send.pacer = newLeakyBucketPacer(send.latestBitrate, send.loggerFactory)
 	}
-	send.lossController = newLossBasedBWE(send.latestBitrate, send.loggerFactory)
+	send.lossController = newLossBasedBWE(
+		send.latestBitrate, send.lossIncreaseFactor, send.lossAverageTimeConstant, send.loggerFactory,
+	)
 	send.delayController = newDelayController(delayControllerConfig{
 		nowFn:          time.Now,
 		initialBitrate: send.latestBitrate,
