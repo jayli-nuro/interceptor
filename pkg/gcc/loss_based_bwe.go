@@ -111,7 +111,12 @@ func (e *lossBasedBandwidthEstimator) updateLossEstimate(results []cc.Acknowledg
 	e.averageLoss = e.average(time.Since(e.lastLossUpdate), e.averageLoss, lossRatio)
 	e.lastLossUpdate = time.Now()
 
-	increaseLoss := math.Max(e.averageLoss, lossRatio)
+	// The increase gate reads the smoothed loss rather than the maximum of
+	// smoothed and instantaneous. Taking the maximum lets a single report veto an
+	// increase however low the smoothed loss is, which also makes the loss-average
+	// time constant unobservable on this path. The decrease gate keeps the
+	// minimum, so a lone burst still cannot force a cut.
+	increaseLoss := e.averageLoss
 	decreaseLoss := math.Min(e.averageLoss, lossRatio)
 
 	if increaseLoss < increaseLossThreshold && time.Since(e.lastIncrease) > increaseTimeThreshold {
