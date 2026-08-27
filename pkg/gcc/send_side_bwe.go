@@ -254,6 +254,7 @@ func (e *SendSideBWE) GetStats() map[string]any {
 	return map[string]any{
 		"lossTargetBitrate":  e.latestStats.LossStats.TargetBitrate,
 		"averageLoss":        e.latestStats.AverageLoss,
+		"instantLoss":        e.latestStats.InstantLoss,
 		"delayTargetBitrate": e.latestStats.DelayStats.TargetBitrate,
 		"delayMeasurement":   float64(e.latestStats.Measurement.Microseconds()) / 1000.0,
 		"delayEstimate":      float64(e.latestStats.Estimate.Microseconds()) / 1000.0,

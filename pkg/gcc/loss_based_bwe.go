@@ -28,6 +28,10 @@ const (
 type LossStats struct {
 	TargetBitrate int
 	AverageLoss   float64
+	// InstantLoss is the loss ratio of the most recent feedback report, before
+	// smoothing. AverageLoss cannot be used to react within one report, since it
+	// is deliberately slower than the feedback interval.
+	InstantLoss float64
 }
 
 type lossBasedBandwidthEstimator struct {
@@ -36,6 +40,7 @@ type lossBasedBandwidthEstimator struct {
 	minBitrate     int
 	bitrate        int
 	averageLoss    float64
+	instantLoss    float64
 	lastLossUpdate time.Time
 	lastIncrease   time.Time
 	lastDecrease   time.Time
@@ -49,6 +54,7 @@ func newLossBasedBWE(initialBitrate int, loggerFactory logging.LoggerFactory) *l
 		minBitrate:     100_000,     // 100 kbit
 		bitrate:        initialBitrate,
 		averageLoss:    0,
+		instantLoss:    0,
 		lastLossUpdate: time.Time{},
 		lastIncrease:   time.Time{},
 		lastDecrease:   time.Time{},
@@ -68,6 +74,7 @@ func (e *lossBasedBandwidthEstimator) getEstimate(wantedRate int) LossStats {
 	return LossStats{
 		TargetBitrate: e.bitrate,
 		AverageLoss:   e.averageLoss,
+		InstantLoss:   e.instantLoss,
 	}
 }
 
@@ -87,6 +94,7 @@ func (e *lossBasedBandwidthEstimator) updateLossEstimate(results []cc.Acknowledg
 	defer e.lock.Unlock()
 
 	lossRatio := float64(packetsLost) / float64(len(results))
+	e.instantLoss = lossRatio
 	e.averageLoss = e.average(time.Since(e.lastLossUpdate), e.averageLoss, lossRatio)
 	e.lastLossUpdate = time.Now()
 
